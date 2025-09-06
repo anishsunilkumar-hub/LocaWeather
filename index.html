@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>🌤 Ultimate Weather App</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{
+      --bg-gradient: linear-gradient(135deg,#dbeafe,#bfdbfe);
+      --card-bg: rgba(255,255,255,0.7);
+      --text: #111827;
+      --header: #2563eb;
+      --chip: rgba(255,255,255,0.35);
+      --border: rgba(255,255,255,0.25);
+    }
+    body.dark{
+      --bg-gradient: linear-gradient(135deg,#0b1220,#0f172a);
+      --card-bg: rgba(15,23,42,0.6);
+      --text: #f1f5f9;
+      --header: #0ea5e9;
+      --chip: rgba(255,255,255,0.12);
+      --border: rgba(255,255,255,0.18);
+    }
+
+    /* Animated backgrounds */
+    body.sunny { --bg-gradient: radial-gradient(1000px 600px at 10% 10%, #fff7cc, #c7e9fb 50%, #9bd0ff); }
+    body.cloudy{ --bg-gradient: linear-gradient(135deg,#d7e0ea,#a5b4c8); }
+    body.rainy { --bg-gradient: linear-gradient(160deg,#b3c7e6,#7aa2d2 60%,#426aa6); }
+    body.storm { --bg-gradient: linear-gradient(160deg,#9aa4b1,#4b5563 60%,#111827); }
+    body.night { --bg-gradient: radial-gradient(800px 500px at 80% -10%,#1f2937,#0b1220 60%,#020617); }
+
+
+
+body {
+  margin: 0;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background: linear-gradient(135deg, #87ceeb 0%, #ff9966 100%);
+  background-attachment: fixed;
+  color: #111;
+  transition: background 0.5s ease, color 0.5s ease;
+}
+body.dark {
+  background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%);
+  color: #f9f9f9;
+}
+
+
+
+
+    *{box-sizing:border-box}
+    body{margin:0; font-family:system-ui,Segoe UI,-apple-system,sans-serif; background:var(--bg-gradient); color:var(--text); min-height:100vh; display:flex; flex-direction:column; align-items:center; transition:background .6s,color .3s}
+    header{position:sticky; top:0; width:100%; z-index:10; background:var(--header); color:#fff; display:flex; justify-content:space-between; align-items:center; padding:14px 16px}
+    header .title{font-weight:800; font-size:20px; letter-spacing:.3px; display:flex; gap:8px; align-items:center}
+    .btn{border:none; padding:10px 14px; border-radius:12px; font-weight:700; cursor:pointer}
+    .btn.primary{background:#2563eb; color:#fff}
+    .btn.ghost{background:transparent; color:inherit; border:1px solid var(--border)}
+    #toggleMode{background:rgba(255,255,255,.2); color:#fff}
+
+    #searchBox{margin:12px; width:min(92%, 760px); display:flex; gap:8px}
+    #searchBox input{flex:1; padding:12px; border-radius:12px; border:1px solid #cbd5e1; outline:none}
+
+    .section{width:min(92%, 760px); margin-top:6px}
+    .label-row{display:flex; align-items:center; justify-content:space-between; margin:4px 2px}
+    .chips{display:flex; gap:8px; flex-wrap:wrap}
+    .chip{background:var(--chip); border:1px solid var(--border); padding:6px 10px; border-radius:999px; display:inline-flex; align-items:center; gap:8px; cursor:pointer}
+    .chip .x{opacity:.8; cursor:pointer}
+
+    #map{height:300px; width:min(92%,760px); margin: 6px 0 12px 0; border-radius:16px; overflow:hidden; box-shadow:0 6px 16px rgba(0,0,0,.22)}
+
+    .card{width:min(92%, 760px); background:var(--card-bg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      padding:16px; border-radius:16px; margin: 8px 0 16px 0; box-shadow:0 6px 16px rgba(0,0,0,.25)}
+    .hero{display:flex; gap:16px; justify-content:space-between; align-items:center; flex-wrap:wrap}
+    .hero-left{display:flex; gap:16px; align-items:center}
+    .temp{font-size:42px; font-weight:900; letter-spacing:.3px}
+    .subtitle{font-size:12px; opacity:.85}
+    .row{display:flex; gap:12px; flex-wrap:wrap}
+    .stat{flex:1; min-width:120px; text-align:center; background:rgba(255,255,255,.22); border:1px solid var(--border); border-radius:12px; padding:12px}
+    .stat .label{font-size:12px; opacity:.8}
+    .stat .value{font-size:18px; font-weight:800; margin-top:4px}
+
+    .days{display:grid; grid-template-columns: repeat(auto-fit, minmax(140px,1fr)); gap:12px}
+    .day-card{background:rgba(255,255,255,.22); border:1px solid var(--border); border-radius:12px; padding:12px; text-align:center}
+
+    .hourly-strip{display:flex; gap:10px; overflow-x:auto; padding-bottom:6px}
+    .hour-card{flex:0 0 95px; background:rgba(255,255,255,.22); border:1px solid var(--border); border-radius:12px; padding:10px; text-align:center}
+    .small{font-size:12px; opacity:.85}
+    .spacer{height:16px}
+    .banner{border:2px solid #ef4444; background:rgba(239,68,68,.1); color:#ef4444; padding:10px; border-radius:12px; text-align:center; font-weight:800}
+
+    canvas{width:100%; max-height:320px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title">🌍 Ultimate Weather</div>
+    <div style="display:flex; gap:8px; align-items:center">
+      <button id="toggleMode" class="btn ghost" onclick="toggleDark()">🌙 Dark</button>
+    </div>
+  </header>
+
+  <div id="searchBox" class="section">
+    <input id="query" placeholder="Enter city name..." />
+    <button class="btn primary" onclick="searchPlace()">Search</button>
+  </div>
+
+  <div class="section">
+    <div class="label-row"><b>⭐ Favorites</b></div>
+    <div id="favorites" class="chips"></div>
+  </div>
+
+  <div class="section">
+    <div class="label-row"><b>💾 Saved Weather</b></div>
+    <div id="savedWeather" class="chips"></div>
+  </div>
+
+  <div id="map" class="section"></div>
+
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap">
+      <div id="placeTitle" style="font-weight:800; font-size:18px">Select a place</div>
+      <div style="display:flex; gap:8px; align-items:center">
+        <button class="btn ghost" onclick="showToday()">Today</button>
+        <button class="btn ghost" onclick="showWeek()">7 Days</button>
+        <button class="btn" style="background:#f59e0b; color:#111" onclick="saveCurrent()">⭐ Save</button>
+        <button class="btn" style="background:#22c55e; color:#fff" onclick="saveWeather()">💾 Save Weather</button>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <div id="details"></div>
+  </div>
+
+<script>
+/* ------------ Helpers & Icons ------------ */
+const WMO = {
+  0:["Clear"],1:["Mainly clear"],2:["Partly cloudy"],3:["Cloudy"],
+  45:["Fog"],48:["Rime fog"],
+  51:["Light drizzle"],53:["Drizzle"],55:["Dense drizzle"],
+  61:["Light rain"],63:["Rain"],65:["Heavy rain"],
+  71:["Light snow"],73:["Snow"],75:["Heavy snow"],
+  95:["Thunderstorm"],96:["Thunderstorm+hail"],99:["Severe thunderstorm"]
+};
+function icon(code,size=40){
+  if([0,1].includes(code)) return `<img src="https://img.icons8.com/fluency/${size}/sun.png" alt="sun">`;
+  if([2].includes(code)) return `<img src="https://img.icons8.com/fluency/${size}/partly-cloudy-day.png" alt="partly">`;
+  if([3,45,48].includes(code)) return `<img src="https://img.icons8.com/fluency/${size}/cloud.png" alt="cloud">`;
+  if([61,63,65,51,53,55].includes(code)) return `<img src="https://img.icons8.com/fluency/${size}/rain.png" alt="rain">`;
+  if([71,73,75].includes(code)) return `<img src="https://img.icons8.com/fluency/${size}/snow.png" alt="snow">`;
+  if([95,96,99].includes(code)) return `<img src="https://img.icons8.com/fluency/${size}/storm.png" alt="storm">`;
+  return `<img src="https://img.icons8.com/fluency/${size}/cloud.png" alt="cloud">`;
+}
+const fmt = (v,s='') => (v==null || (typeof v==='number' && !Number.isFinite(v))) ? '—' : (typeof v==='number' ? (Math.round(v*10)/10)+s : v+s);
+const toDay = s => new Date(s).toLocaleDateString(undefined,{weekday:'short'});
+const toTime = s => new Date(s).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+
+/* ------------ Map ------------ */
+/* ----------- Map with Multiple Views ----------- */
+let street = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap'
+});
+
+let satellite = L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', 
+  { attribution: 'Tiles © Esri & Sources' }
+);
+
+let terrain = L.tileLayer(
+  'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', 
+  { attribution: 'Map data: © OpenTopoMap & contributors' }
+);
+
+let airQuality = L.tileLayer(
+  'https://tile.openweathermap.org/map/air_pollution/{z}/{x}/{y}.png?appid=YOUR_API_KEY',
+  { attribution: 'Air Quality © OpenWeather', opacity: 0.6 }
+);
+
+let wildfire = L.tileLayer.wms(
+  "https://firms.modaps.eosdis.nasa.gov/wms/key/YOUR_API_KEY/FIRMS", 
+  {
+    layers: "fires_viirs_24",
+    format: "image/png",
+    transparent: true,
+    attribution: "NASA FIRMS"
+  }
+);
+
+let map = L.map('map', {
+    center: [20, 80],
+    zoom: 4,
+    layers: [street]  // default
+});
+
+let baseMaps = {
+    "Street": street,
+    "Satellite": satellite,
+    "Terrain": terrain
+};
+
+let overlayMaps = {
+    "Air Quality": airQuality,
+    "Wildfire": wildfire
+};
+
+L.control.layers(baseMaps, overlayMaps).addTo(map);
+
+let marker;
+function placeMarker(lat, lon) {
+    if (marker) map.removeLayer(marker);
+    marker = L.marker([lat, lon]).addTo(map);
+}
+
+/* 🔥 Common click handler → works on all map views */
+map.on('click', e => {
+    loadWeather({
+        lat: e.latlng.lat,
+        lon: e.latlng.lng,
+        name: `Lat:${e.latlng.lat.toFixed(2)}, Lon:${e.latlng.lng.toFixed(2)}`
+    });
+    placeMarker(e.latlng.lat, e.latlng.lng);
+});
+
+
+/* ------------ Search ------------ */
+async function searchPlace(){
+  const q=document.getElementById('query').value.trim(); if(!q) return;
+  const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1`);
+  const j = await res.json();
+  if(j.results && j.results.length){
+    const p=j.results[0];
+    loadWeather({lat:p.latitude, lon:p.longitude, name:p.name, country:p.country, admin:p.admin1});
+    map.setView([p.latitude,p.longitude],7); placeMarker(p.latitude,p.longitude);
+  }
+}
+
+/* ------------ State ------------ */
+let currentPlace=null, data=null, showing='today', rainChart=null;
+
+/* ------------ Load Weather ------------ */
+async function loadWeather(place){
+  currentPlace = place;
+  document.getElementById('placeTitle').textContent =
+    `${place.name}${place.admin? ' • '+place.admin:''}${place.country? ' • '+place.country:''}`;
+
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}`+
+    `&hourly=temperature_2m,precipitation_probability,precipitation,wind_speed_10m,uv_index,weather_code`+
+    `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code,wind_speed_10m_max,sunrise,sunset,uv_index_max`+
+    `&current=temperature_2m,weather_code,wind_speed_10m,precipitation,relative_humidity_2m,apparent_temperature`+
+    `&timezone=auto`;
+
+  const res = await fetch(url);
+  data = await res.json();
+
+  // Animated background
+  if(data?.current?.weather_code!=null) setBgByCode(data.current.weather_code);
+
+  if(showing==='today') renderToday(); else renderWeek();
+  renderFavorites(); renderSaved();
+}
+
+/* ------------ Background theme by weather ------------ */
+function setBgByCode(code){
+  document.body.classList.remove('sunny','cloudy','rainy','storm','night');
+  const hr = new Date().getHours();
+  if(hr >= 19 || hr <= 5){ document.body.classList.add('night'); return; }
+  if([0,1].includes(code)) document.body.classList.add('sunny');
+  else if([2,3,45,48].includes(code)) document.body.classList.add('cloudy');
+  else if([61,63,65,51,53,55,71,73,75].includes(code)) document.body.classList.add('rainy');
+  else document.body.classList.add('storm');
+}
+
+/* ------------ Today View ------------ */
+function renderToday(){
+  if(!currentPlace || !data) return;
+  showing='today';
+  const c = data.current, h = data.hourly, d = data.daily;
+
+  // Cyclone heuristic (very rough)
+  const cyclone = (c.wind_speed_10m > 90 && c.precipitation > 20);
+
+  // Build next 24h hourly cards starting from current hour index
+  const now = Date.now();
+  let start = 0, mind=Infinity;
+  for(let i=0;i<h.time.length;i++){
+    const diff = Math.abs(new Date(h.time[i]).getTime() - now);
+    if(diff < mind){ mind = diff; start=i; }
+  }
+  const end = Math.min(start+24, h.time.length);
+  const hoursHTML = h.time.slice(start,end).map((t,i)=>{
+    const idx = start+i;
+    return `<div class="hour-card">
+      <div class="small">${new Date(t).getHours()}:00</div>
+      ${icon(h.weather_code[idx],32)}
+      <div style="font-weight:800">${fmt(h.temperature_2m[idx],'°C')}</div>
+      <div class="small">💧 ${fmt(h.precipitation_probability[idx],'%')}</div>
+      <div class="small">🌬 ${fmt(h.wind_speed_10m[idx],' km/h')}</div>
+    </div>`;
+  }).join('');
+
+  const sunrise = d.sunrise?.[0] ? toTime(d.sunrise[0]) : '—';
+  const sunset  = d.sunset?.[0]  ? toTime(d.sunset[0])  : '—';
+  const uvNow   = h.uv_index?.[start];
+  const uvMax   = d.uv_index_max?.[0];
+
+  document.getElementById('details').innerHTML = `
+    <div class="hero">
+      <div class="hero-left">
+        ${icon(c.weather_code,64)}
+        <div>
+          <div class="temp">${fmt(c.temperature_2m,'°C')}</div>
+          <div class="subtitle">${WMO[c.weather_code]?.[0]||''} • Feels like ${fmt(c.apparent_temperature,'°C')}</div>
+          <div class="subtitle">${currentPlace.name || ''}</div>
+        </div>
+      </div>
+      <div class="row" style="flex:1">
+        <div class="stat"><div class="label">Humidity</div><div class="value">${fmt(c.relative_humidity_2m,'%')}</div></div>
+        <div class="stat"><div class="label">Wind</div><div class="value">${fmt(c.wind_speed_10m,' km/h')}</div></div>
+        <div class="stat"><div class="label">Rain (now)</div><div class="value">${fmt(c.precipitation,' mm')}</div></div>
+        <div class="stat"><div class="label">UV Now / Max</div><div class="value">${fmt(uvNow)} / ${fmt(uvMax)}</div></div>
+        <div class="stat"><div class="label">Sunrise / Sunset</div><div class="value">${sunrise} • ${sunset}</div></div>
+      </div>
+    </div>
+
+    ${cyclone ? `<div class="spacer"></div><div class="banner">🌪 Possible Cyclone Risk — Strong winds & heavy rain</div>` : ''}
+
+    <div class="spacer"></div>
+    <h3 style="margin:6px 0">Hourly (next 24h)</h3>
+    <div class="hourly-strip">${hoursHTML}</div>
+
+    <div class="spacer"></div>
+    <canvas id="rainChart"></canvas>
+  `;
+
+  // Chart (Temp + Rain%)
+  const labels = h.time.slice(start,end).map(t=> new Date(t).getHours()+":00");
+  const temps  = h.temperature_2m.slice(start,end);
+  const rains  = h.precipitation_probability.slice(start,end);
+
+  const ctx = document.getElementById('rainChart');
+  if(rainChart) rainChart.destroy();
+  rainChart = new Chart(ctx, {
+    type:'line',
+    data:{
+      labels,
+      datasets:[
+        { label:'Temp °C', data:temps, yAxisID:'y', borderColor:'#f97316', backgroundColor:'rgba(249,115,22,.2)', tension:.35, pointRadius:3, pointBackgroundColor:'#f97316' },
+        { label:'Rain %',  data:rains, yAxisID:'y1', borderColor:'#2563eb', backgroundColor:'rgba(37,99,235,.2)', tension:.35, pointRadius:3, pointBackgroundColor:'#2563eb' }
+      ]
+    },
+    options:{
+      responsive:true,
+      interaction:{ mode:'index', intersect:false },
+      stacked:false,
+      plugins:{ legend:{ display:true } },
+      scales:{
+        y: { type:'linear', position:'left', title:{display:true, text:'Temperature (°C)'} },
+        y1:{ type:'linear', position:'right', min:0, max:100, title:{display:true, text:'Rain Probability (%)'}, grid:{drawOnChartArea:false},
+             ticks:{ callback:v=>v+'%' } }
+      }
+    }
+  });
+}
+
+/* ------------ Week View ------------ */
+function renderWeek(){
+  if(!currentPlace || !data) return;
+  showing='week';
+  const d = data.daily;
+  const cards = d.time.map((t,i)=>{
+    const cyc = (d.wind_speed_10m_max[i] > 90 && d.precipitation_sum[i] > 20);
+    return `
+      <div class="day-card">
+        ${icon(d.weather_code[i],40)}
+        <div style="font-weight:800">${toDay(t)}</div>
+        <div class="small">${WMO[d.weather_code[i]]?.[0] || ''}</div>
+        <div class="small">☀ UV max: ${fmt(d.uv_index_max?.[i])}</div>
+        <div class="small">💧 Rain: ${fmt(d.precipitation_sum?.[i],' mm')}</div>
+        <div class="small">🌬 Wind max: ${fmt(d.wind_speed_10m_max?.[i],' km/h')}</div>
+        ${cyc? `<div class="small" style="color:#f87171; font-weight:700">🌪 Cyclone Risk</div>`:''}
+        <div style="font-weight:900; margin-top:6px">${fmt(d.temperature_2m_max[i],'°C')}</div>
+        <div class="small">min ${fmt(d.temperature_2m_min[i],'°C')}</div>
+      </div>
+    `;
+  }).join('');
+  document.getElementById('details').innerHTML = `<div class="days">${cards}</div>`;
+}
+
+/* ------------ View Switch ------------ */
+function showToday(){ if(currentPlace && data){ renderToday(); } }
+function showWeek(){ if(currentPlace && data){ renderWeek(); } }
+
+/* ------------ Dark Mode ------------ */
+function toggleDark(){
+  document.body.classList.toggle('dark');
+  document.getElementById('toggleMode').textContent = document.body.classList.contains('dark') ? '☀ Light' : '🌙 Dark';
+}
+
+/* ------------ Favorites (⭐) ------------ */
+const favKey='favPlaces';
+const getFavs = ()=> { try{return JSON.parse(localStorage.getItem(favKey)||'[]')}catch(e){return[]} };
+const setFavs = arr => localStorage.setItem(favKey, JSON.stringify(arr));
+function renderFavorites(){
+  const box = document.getElementById('favorites');
+  const favs = getFavs();
+  box.innerHTML = favs.map((p,i)=>`
+    <span class="chip" onclick='loadWeather(${JSON.stringify(p)})'>⭐ ${p.name}
+      <span class="x" onclick="event.stopPropagation(); removeFav(${i})">✖</span>
+    </span>`).join('');
+}
+function saveCurrent(){
+  if(!currentPlace) return;
+  const favs = getFavs();
+  if(!favs.find(f=>f.lat===currentPlace.lat && f.lon===currentPlace.lon)){
+    favs.push(currentPlace); setFavs(favs); renderFavorites();
+  }
+}
+function removeFav(i){ const favs=getFavs(); favs.splice(i,1); setFavs(favs); renderFavorites(); }
+
+/* ------------ Saved Weather (💾) ------------ */
+const savedKey='savedWeather';
+const getSaved = ()=> { try{return JSON.parse(localStorage.getItem(savedKey)||'[]')}catch(e){return[]} };
+const setSaved = arr => localStorage.setItem(savedKey, JSON.stringify(arr));
+function saveWeather(){
+  if(!currentPlace) return;
+  const s = getSaved();
+  if(!s.find(x=>x.lat===currentPlace.lat && x.lon===currentPlace.lon)){
+    s.push(currentPlace); setSaved(s); renderSaved();
+  }
+}
+function removeSaved(i){ const s=getSaved(); s.splice(i,1); setSaved(s); renderSaved(); }
+function renderSaved() {
+  const box = document.getElementById('savedWeather');
+  const s = getSaved();
+  box.innerHTML = s.map((p, i) => `
+    <span class="chip" onclick='onSavedClick(${i})'>💾 ${p.name}
+      <span class="x" onclick="event.stopPropagation(); removeSaved(${i})">✖</span>
+    </span>`).join('');
+}
+
+function onSavedClick(i) {
+  const s = getSaved();
+  const p = s[i];
+  loadWeather(p);               // Weather details load karega
+  map.setView([p.lat, p.lon], 7); // Map center karega
+  placeMarker(p.lat, p.lon);      // Marker lagayega
+}
+
+
+/* ------------ Boot: auto-load first saved if any ------------ */
+window.addEventListener('load', ()=>{
+  renderFavorites(); renderSaved();
+  const s = getSaved();
+  if(s.length){
+    loadWeather(s[0]);
+    map.setView([s[0].lat, s[0].lon], 7);
+    placeMarker(s[0].lat, s[0].lon);
+  }
+});
+</script>
+</body>
+</html>
